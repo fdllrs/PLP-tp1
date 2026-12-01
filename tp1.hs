@@ -1,3 +1,6 @@
+{-# OPTIONS_GHC -Wno-unrecognised-pragmas #-}
+
+{-# HLINT ignore "Use fromMaybe" #-}
 module Proceso (Procesador, AT (Nil, Tern), RoseTree (Rose), Trie (TrieNodo), foldAT, foldRose, foldTrie, procVacio, procId, procCola, procHijosRose, procHijosAT, procRaizTrie, procSubTries, unoxuno, sufijos, inorder, preorder, postorder, preorderRose, hojasRose, ramasRose, caminos, palabras, ifProc, (++!), (.!)) where
 
 import Test.HUnit
@@ -105,9 +108,9 @@ foldRose fRose (Rose n hijos) = fRose n (map rec hijos)
     rec = foldRose fRose
 
 foldTrie :: (Maybe a -> [(Char, b)] -> b) -> Trie a -> b
-foldTrie f (TrieNodo x list) = f x (map onlyTrie list)
+foldTrie f (TrieNodo x list) = f x (map recTrie list)
   where
-    onlyTrie (a, b) = (a, foldTrie f b)
+    recTrie (a, b) = (a, foldTrie f b)
 
 -- Ejercicio 3
 unoxuno :: Procesador [a] [a]
@@ -131,9 +134,12 @@ preorderRose :: Procesador (RoseTree a) a
 preorderRose = foldRose (\x rec -> x : concat rec)
 
 hojasRose :: Procesador (RoseTree a) a
-hojasRose = foldRT (\x acc -> case acc of
-                                [] -> [x]
-                                _ -> concat acc)
+hojasRose =
+  foldRose
+    ( \x acc -> case acc of
+        [] -> [x]
+        _ -> concat acc
+    )
 
 ramasRose :: Procesador (RoseTree a) [a]
 ramasRose =
@@ -169,26 +175,13 @@ ifProc cond proc1 proc2 struct = if cond struct then proc1 struct else proc2 str
 (.!) :: Procesador b c -> Procesador a b -> Procesador a c
 (.!) proc1 proc2 struct = concatMap proc1 (proc2 struct)
 
--- Ejercicio 9
--- elem x foldAT (\x r1 rc rd -> r1 ++ rc ++ rd ++ [x]) [] (Tern a h1 h2 h3)
--- elem x a (\x r1 rc rd -> concat [r1, rc, rd, [x]]) a (foldAT f b h1) (foldAT f b h2) (foldAT f b h3)
-
-
-
--- elem x (concat [(foldAT f b h1), (foldAT f b h2), (foldAT f b h3), [a]])
-
--- lema : elem x (concat [a,b,c,d]) = elem x a || elem x b || elem x c || elem x d
-
--- elem x (foldAT f b h1) || elem x (foldAT f b h2) || elem x (foldAT f b h3) || elem x [a]
--- elem x (preorder h1) || elem x (preorder h2) || elem x (preorder h3) || elem x [a]
--- (... voy por el otro camino)
--- elem x (postorder h1) || elem x (postorder h2) || elem x (postorder h3) || elem x [a]
--- luego por HI son iguales las primeras 3 componentes de la disyunción, y la cuarta componente es trivialmente igual (elem x [a] = elem x [a])
-
 {-Estructuras de Test-}
 
 testTreeNil :: AT Int
 testTreeNil = Nil
+
+testTreeRaiz :: AT Int  
+testTreeRaiz = Tern 2 Nil Nil Nil
 
 testTree1 :: AT Int
 testTree1 =
@@ -448,6 +441,18 @@ testTree6 =
         Nil
     )
 
+testTree7 :: AT Int
+testTree7 = Tern 2 (Tern 3 Nil Nil Nil) (Tern 4 Nil Nil Nil) (Tern 5 Nil Nil Nil)
+
+testTrieNil :: Trie String
+testTrieNil = TrieNodo Nothing []
+
+testTrieRaiz :: Trie String
+testTrieRaiz = TrieNodo (Just "inicio") []
+
+testTrieCorto :: Trie String 
+testTrieCorto = TrieNodo (Just "inicio") [('a', TrieNodo (Just "fin") [])]
+
 testTrie1 :: Trie Bool
 testTrie1 =
   TrieNodo
@@ -466,8 +471,40 @@ testTrie1 =
       ('c', TrieNodo (Just True) [])
     ]
 
-testRose :: RoseTree Int
-testRose =
+testTrie2 :: Trie String
+testTrie2 = TrieNodo (Just "Hola") []
+
+testTrie3 :: Trie String
+testTrie3 = TrieNodo (Just "Raíz") [('a', TrieNodo (Just "A") []), ('b', TrieNodo (Just "B") [])]
+
+testTrie4 :: Trie String
+testTrie4 = TrieNodo Nothing [('x', TrieNodo (Just "X") []), ('y', TrieNodo (Just "Y") [])]
+
+testTrie5 :: Trie String
+testTrie5 = TrieNodo (Just "Inicio") [('c', TrieNodo Nothing []), ('d', TrieNodo (Just "Fin") [])]
+
+testTrie6:: Trie String
+testTrie6 =
+  TrieNodo Nothing
+    [ ('e', TrieNodo (Just "elefante")
+        [ ('s', TrieNodo (Just "espejo") [])
+        , ('n', TrieNodo (Just "nube") [])
+        ])
+    , ('f', TrieNodo (Just "flor")
+        [ ('r', TrieNodo (Just "rojo") [])
+        , ('e', TrieNodo (Just "estrella") [])
+        ])
+    , ('m', TrieNodo Nothing
+        [ ('a', TrieNodo (Just "murciélago") [])
+        , ('e', TrieNodo (Just "mesa") [])
+        ])
+    ]
+
+testRoseNil :: RoseTree Int
+testRoseNil = Rose 0 []
+
+testRose1 :: RoseTree Int
+testRose1 =
   Rose
     1
     [ Rose
@@ -485,6 +522,33 @@ testRose =
             ]
         ]
     ]
+
+testRose2 :: RoseTree Int
+testRose2 = Rose 1 [Rose 2 [], Rose 3 []]
+
+testRose3 :: RoseTree Int
+testRose3 = Rose 10 [Rose 2 [Rose 3 []], Rose 4 []]
+
+testRose4 :: RoseTree Int
+testRose4 =
+  Rose 1
+    [ Rose 2
+        [ Rose 8 []
+        , Rose 9 []
+        ]
+    , Rose 3 
+        [ Rose 4 
+            [ Rose 10 []
+            ]
+        , Rose 5 
+            [ Rose 11 []
+            , Rose 12 []
+            ]
+        ]
+    , Rose 6 
+        [ Rose 7 []]
+    ]
+
 
 {-Tests-}
 
@@ -508,87 +572,309 @@ allTests =
 
 testsEj1 =
   test
-    [ -- Casos de test para el ejercicio 1
-      0 -- Caso de test 1 - expresión a testear
-        ~=? 0, -- Caso de test 1 - resultado esperado
-      1 -- Caso de test 2 - expresión a testear
-        ~=? 1 -- Caso de test 2 - resultado esperado
-    ]
+    [ -- Casos de test para el ejercicio 1,a)
+      procVacio testTree1 ~=? ([] :: [AT Int]), -- Caso de test 1 : "AT"
+      procVacio testRose1 ~=? ([] :: [RoseTree String]), -- Caso de test 2 : "Rose"
+      procVacio testTrie1 ~=? ([] :: [Trie Bool]), -- CasoS de test 3 : "Tree"
+      procVacio testTree6 ~=? ([] :: [AT Char]), -- Caso de test 4 : "lo que sea"
+      ---- Casos de test 1,b)
+      procId testTree1 ~=? [testTree1], -- Caso de test 1 : "una estructura"
+      procId (procId testTree1) ~=? [[testTree1]], -- Caso de test 3 : "combinacion consigo mismo"
+      -- Casos de test 1,c)
+      procCola [testTree1] ~=? [], -- Caso de test 1 : "un elemento"
+      procCola [testTree1,testTree2,testTree3] ~=? [testTree2,testTree3], -- Caso de test 2 : "con varios elementos"
+      procCola [procCola [testTree1,testTree2,testTree3]] ~=? [], -- Caso de test 3 : "combinacion"
+      -- Casos de test 1,d)
+      procHijosRose testRoseNil ~=? [], -- Caso de test 1 : "sin hijos de raiz"
+      procHijosRose testRose1 ~=? [ Rose 2 [ Rose 4 [], Rose 5 []], Rose 3 [ Rose 6 [], Rose 7 [ Rose 8 [], Rose 9 [] ]]], 
+      procHijosRose testRose2 ~=? [Rose 2 [], Rose 3 [] ], 
+      procHijosRose testRose4 ~=? [ Rose 2 [ Rose 8 [], Rose 9 [] ], Rose 3 [ Rose 4 [ Rose 10 [] ], Rose 5 [ Rose 11 [], Rose 12 [] ] ], Rose 6 [ Rose 7 [] ] ], --Caso de test 4 : "un poco mas largo"
+    -- Casos de test 1,e)
+      procHijosAT testTreeNil ~=? [], -- Caso de test 1 : "vacio"
+      procHijosAT testTreeRaiz ~=? [Nil,Nil,Nil], -- Caso de test 2 : "Se considera nodo"
+      procHijosAT testTree3 ~=? [Tern
+        99
+        ( Tern
+            99
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+        )
+        ( Tern
+            99
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+        )
+        ( Tern
+            99
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+        )
+    ,
+    Tern
+        99
+        ( Tern
+            99
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+        )
+        ( Tern
+            99
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+        )
+        ( Tern
+            99
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+        )
+    ,
+     Tern
+        99
+        ( Tern
+            99
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+        )
+        ( Tern
+            99
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+        )
+        ( Tern
+            99
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+            (Tern 99 Nil Nil Nil)
+        )
+    ], -- Caso de test 3 : "ejemplo extenso"
+       -- Casos de test 1,f) 
+      procRaizTrie testTrieNil ~=? [Nothing], -- "Caso 1 : "sin nada" 
+      procRaizTrie testTrieRaiz ~=? [Just "inicio"], -- "Caso 2 : "valor en la raiz"
+      procRaizTrie testTrie1 ~=? [Nothing], -- "Caso 3 : "Caso largo"
+       -- Casos de test 1,g) 
+      procSubTries testTrieNil ~=? [], -- "Caso 1 : "sin subarbol"
+      procSubTries testTrie6 ~=? [ ('e', TrieNodo (Just "elefante")
+        [ ('s', TrieNodo (Just "espejo") [])
+        , ('n', TrieNodo (Just "nube") [])
+        ])
+    , ('f', TrieNodo (Just "flor")
+        [ ('r', TrieNodo (Just "rojo") [])
+        , ('e', TrieNodo (Just "estrella") [])
+        ])
+    , ('m', TrieNodo Nothing
+        [ ('a', TrieNodo (Just "murciélago") [])
+        , ('e', TrieNodo (Just "mesa") [])
+        ])
+    ], -- "Caso 4 : Caso extenso"
+    procSubTries testTrieCorto ~=? [('a', TrieNodo (Just "fin") [])] -- "Caso de test 3 : Caso corto"
+    ]
 
 testsEj2 =
   test
     [ -- Casos de test para el ejercicio 2
-      (0, 0) -- Caso de test 1 - expresión a testear
-        ~=? (0, 0) -- Caso de test 1 - resultado esperado
+      -- ejercicio 2a
+      foldAT (\a b1 b2 b3 -> a + b1 + b2 + b3) 0 Nil
+        ~=? 0,
+      foldAT (\a b1 b2 b3 -> a + b1 + b2 + b3) 0 testTree2
+        ~=? 386,
+      foldAT (\a b1 b2 b3 -> a * (b1 + b2 + b3)) 1 testTree7
+        ~=? 72,
+      foldAT (\a b1 b2 b3 -> a + b1 + b2 + b3) 0 testTree3
+        ~=? 3960,
+      -- ejercicio 2b
+      foldRose (\n hijos -> n + sum hijos) testRoseNil
+        ~=? 0,
+      foldRose (\n hijos -> n + sum hijos) testRose1
+        ~=? 45,
+      foldRose (\n hijos -> n + sum hijos) testRose2
+        ~=? 6,
+      foldRose (\n hijos -> n + sum hijos) testRose3
+        ~=? 19,
+      foldRose (\n hijos -> n + sum hijos) testRose4
+        ~=? 78,
+      -- ejercicio 2c
+      foldTrie (\r hijos -> maybe "" id r ++ map fst hijos) testTrie2
+        ~=? "Hola",
+      foldTrie (\r hijos -> maybe "" id r ++ map fst hijos) testTrie3
+        ~=? "Raízab",
+      foldTrie (\r hijos -> maybe "" id r ++ map fst hijos) testTrie4
+        ~=? "xy",
+      foldTrie (\r hijos -> maybe "" id r ++ map fst hijos) testTrie5
+        ~=? "Iniciocd"
     ]
 
+emptyList :: [a]
+emptyList = []
 testsEj3 =
   test
-    [ -- Casos de test para el ejercicio 3
-      'a' -- Caso de test 1 - expresión a testear
-        ~=? 'a' -- Caso de test 1 - resultado esperado
+    [ -- Casos de test para el ejercicio 3a)
+      unoxuno [testTree1,testTree2,testTree3] ~=? [[testTree1],[testTree2],[testTree3]],
+      unoxuno [testTrie1] ~=? [[testTrie1]],
+      unoxuno [1,2,3,4] ~=? [[1],[2],[3],[4]],
+      -- Casos de test para el ejercicio 3b)
+      sufijos [1,2,3,4] ~=? [[1,2,3,4],[2,3,4],[3,4],[4],[]],
+      sufijos "hola" ~=? ["hola","ola","la","a",""]
     ]
 
 testsEj4 =
   test
     [ -- Casos de test para el ejercicio 4
-      "" -- Caso de test 1 - expresión a testear
-        ~=? "" -- Caso de test 1 - resultado esperado
+      -- ejercicio 4a
+      preorder testTreeNil
+        ~=? [],
+      preorder testTree1
+        ~=? [16, 1, 9, 7, 2, 14, 0, 3, 6, 10, 8, 5, 4],
+      preorder testTree2
+        ~=? [89, 9, 87, 23, 101, 77],
+      preorder testTree3
+        ~=? [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99],
+      preorder testTree4
+        ~=? [1, 2, 5, 14, 15, 16, 6, 17, 18, 19, 7, 20, 21, 22, 3, 8, 23, 24, 25, 9, 26, 27, 28, 10, 29, 30, 31, 4, 11, 32, 33, 34, 12, 35, 36, 37, 13, 38, 39, 40],
+      preorder testTree5
+        ~=? [15, 8, 22, 34, 54, 32, 88],
+      preorder testTree6
+        ~=? "aavperionvvsexaosoa",
+      preorder testTree7
+        ~=? [2, 3, 4, 5],
+      -- ejercicio 4b
+      preorder testTreeNil
+        ~=? [],
+      postorder testTree1
+        ~=? [9, 7, 2, 1, 0, 3, 6, 14, 8, 5, 4, 10, 16],
+      postorder testTree2
+        ~=? [77, 101, 23, 87, 9, 89],
+      postorder testTree3
+        ~=? [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99],
+      postorder testTree4
+        ~=? [14, 15, 16, 5, 17, 18, 19, 6, 20, 21, 22, 7, 2, 23, 24, 25, 8, 26, 27, 28, 9, 29, 30, 31, 10, 3, 32, 33, 34, 11, 35, 36, 37, 12, 38, 39, 40, 13, 4, 1],
+      postorder testTree5
+        ~=? [88, 32, 54, 34, 22, 8, 15],
+      postorder testTree6
+        ~=? "pervonvisexvaosoaaa",
+      postorder testTree7
+        ~=? [3, 4, 5, 2],
+      -- ejercicio 4c
+      preorder testTreeNil
+        ~=? [],
+      inorder testTree1
+        ~=? [9, 7, 1, 2, 0, 3, 14, 6, 16, 8, 5, 10, 4],
+      inorder testTree2
+        ~=? [77, 101, 23, 87, 9, 89],
+      inorder testTree3
+        ~=? [99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99, 99],
+      inorder testTree4
+        ~=? [14, 15, 5, 16, 17, 18, 6, 19, 2, 20, 21, 7, 22, 23, 24, 8, 25, 26, 27, 9, 28, 3, 29, 30, 10, 31, 1, 32, 33, 11, 34, 35, 36, 12, 37, 4, 38, 39, 13, 40],
+      inorder testTree5
+        ~=? [22, 32, 88, 54, 34, 8, 15],
+      inorder testTree6
+        ~=? "pevronivasevxosaoaa",
+      inorder testTree7
+        ~=? [3, 4, 2, 5]
     ]
 
 testsEj5 =
   test
     [ -- Casos de test para el ejercicio 5
-      0 -- Caso de test 1 - expresión a testear
-        ~=? 0 -- Caso de test 1 - resultado esperado
+      -- ejercicio 5a
+      preorderRose testRoseNil
+        ~=? [0],
+      preorderRose testRose1
+        ~=? [1, 2, 4, 5, 3, 6, 7, 8, 9],
+      preorderRose testRose2
+        ~=? [1, 2, 3],
+      preorderRose testRose3
+        ~=? [10, 2, 3, 4],
+      preorderRose testRose4
+        ~=? [1,2,8,9,3,4,10,5,11,12,6,7],
+      -- ejericio 5b
+      preorderRose testRoseNil
+        ~=? [0],
+      hojasRose testRose1
+        ~=? [4, 5, 6, 8, 9],
+      hojasRose testRose2
+        ~=? [2, 3],
+      hojasRose testRose3
+        ~=? [3, 4],
+      hojasRose testRose4
+        ~=? [8,9,10,11,12,7],
+      -- ejercicio 5c
+      preorderRose testRoseNil
+        ~=? [0],
+      ramasRose testRose1
+        ~=? [[1, 2, 4], [1, 2, 5], [1, 3, 6], [1, 3, 7, 8], [1, 3, 7, 9]],
+      ramasRose testRose2
+        ~=? [[1, 2], [1, 3]],
+      ramasRose testRose3
+        ~=? [[10, 2, 3], [10, 4]],
+      ramasRose testRose4
+        ~=? [[1,2,8],[1,2,9],[1,3,4,10],[1,3,5,11],[1,3,5,12],[1,6,7]]
     ]
 
 testsEj6 =
   test
     [ -- Casos de test para el ejercicio 6
-      False -- Caso de test 1 - expresión a testear
-        ~=? False -- Caso de test 1 - resultado esperado
+      caminos testTrie1
+        ~=? ["", "a", "b", "ba", "bad", "c"],
+      caminos testTrie2
+        ~=? [""],
+      caminos testTrie3
+        ~=? ["", "a", "b"],
+      caminos testTrie4
+        ~=? ["", "x", "y"],
+      caminos testTrie5
+        ~=? ["", "c", "d"]
     ]
 
 testsEj7 =
-  test
-    [ -- Casos de test para el ejercicio 7
-      True -- Caso de test 1 - expresión a testear
-        ~=? True -- Caso de test 1 - resultado esperado
-    ]
+  [ -- Casos de test para el ejercicio 7
+    palabras testTrie1
+      ~=? ["a", "ba", "c"],
+    palabras testTrie2
+      ~=? [""],
+    palabras testTrie3
+      ~=? ["", "a", "b"],
+    palabras testTrie4
+      ~=? ["x", "y"],
+    palabras testTrie5
+      ~=? ["", "d"]
+  ]
 
 testsEj8a =
   test
     [ -- Casos de test para el ejercicio 8a
-      ifProc True preorder postorder testATNil
-        ~=? preorder testATNil, -- Caso Nil
-      ifProc (null procVacio) preorder postorder testAT2
-        ~=? preorder testAT2, -- Caso True AT
-      ifProc (not (null procVacio)) preorder postorder testAT2
-        ~=? postorder testAT2, -- Caso False AT
-      ifProc False hojasRose ramasRose testRose3
-        ~=? ramasRose testRose3, -- Caso RoseT
-      ifProc True caminos palabras testTrie2
+      ifProc (const True) preorder postorder testTreeNil
+        ~=? preorder testTreeNil, -- Caso Nil
+      ifProc (const True) preorder postorder testTree2
+        ~=? preorder testTree2, -- Caso True AT
+      ifProc (const False) preorder postorder testTree2
+        ~=? postorder testTree2, -- Caso False AT
+      ifProc (const False) hojasRose preorderRose testRose3
+        ~=? preorderRose testRose3, -- Caso RoseT
+      ifProc (const True) caminos palabras testTrie2
         ~=? caminos testTrie2 -- Caso Trie
-
     ]
 
 testsEj8b =
   test
     [ -- Casos de test para el ejercicio 8b
-      (procVacio ++! preorder) testATNil ~=? [], -- Caso de test 1 : "Vacio y Vacio"
-      (preorder ++! postorder) testAT2 ~=? preorder testAT2 ++ postorder testAT2, -- Caso AT
-      (hojasRose ++! ramasRose) testRose2 ~=? hojasRose testRose2 ++ ramasRose testRose2, -- caso Rose
-      (caminos ++! palabras) testTrie2 ~=? caminos testTrie2 ++ palabras testTrie2 --caso Trie
-
+      (procVacio ++! preorder) testTreeNil ~=? [], -- Caso de test 1 : "Vacio y Vacio"
+      (preorder ++! postorder) testTree2 ~=? preorder testTree2 ++ postorder testTree2, -- Caso AT
+      (hojasRose ++! preorderRose) testRose2 ~=? hojasRose testRose2 ++ preorderRose testRose2, -- caso Rose
+      (caminos ++! palabras) testTrie2 ~=? caminos testTrie2 ++ palabras testTrie2 -- caso Trie
     ]
 
 testsEj8c =
   test
     [ -- Casos de test para el ejercicio 8c
-      ((\z->[0..z]) .! map (+1)) [1,3] ~=? [0,1,2,0,1,2,3,4], -- caso gratis
-      (procCola .! procVacio) testATNil ~=? [], -- caso vacio
-      (inorder .! procHijosAT) testAT4 ~=? , -- caso AT
-      (hojasRose .! procHijosRose) testRose3 ~=?, -- caso Rose
-      (palabras .! procSubTries) ~=?
-    ] -- faltan los rdos esperados
+      ((\z->[0..z]) .! map (+1)) [1,3] ~=? [0,1,2,0,1,2,3,4], --caso gratis
+      (inorder .! procHijosAT) testTree4 ~=? concatMap inorder (procHijosAT testTree4), -- caso AT
+      (hojasRose .! procHijosRose) testRose3 ~=? concatMap hojasRose (procHijosRose testRose3) -- caso Rose
+    ]
